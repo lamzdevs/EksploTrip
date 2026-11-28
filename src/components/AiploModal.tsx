@@ -29,7 +29,7 @@ interface AiploModalProps {
 const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
   id: 'msg-welcome',
   sender: 'ai',
-  text: 'Halo! Saya AI Eksplo Assistant, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
+  text: 'Halo! Saya AIPlo, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
   time: '10:24',
 };
 
@@ -239,7 +239,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
               />
             </div>
             <h2 id="aiplo-modal-title" className="aiplo-sidebar-title">
-              Halo! Saya AI Eksplo Assistant
+              Halo! Saya AIPlo
             </h2>
             <p className="aiplo-sidebar-desc">
               Siap membantu perjalananmu menjelajahi destinasi wisata dengan informasi yang akurat dan rekomendasi terbaik!
