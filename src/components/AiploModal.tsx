@@ -354,9 +354,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
               </div>
               <div className="aiplo-header-title-wrap">
                 <h3 className="aiplo-header-title">AI Eksplo Assistant</h3>
-                <span className="aiplo-header-status">
-                  <span className="aiplo-status-dot" /> Online
-                </span>
               </div>
             </div>
 
