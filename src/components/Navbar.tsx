@@ -378,13 +378,13 @@ export default function Navbar({
 
                 <button
                   type="button"
-                  aria-label="Tanya AI EksploTrip"
+                  aria-label="Tanya AI Eksplo Assistant"
                   className="ai-button"
                   onClick={() => setAiModalOpen(true)}
                 >
                   <img
                     src="/assets/images/beranda/logo_aiplo.webp"
-                    alt="AI Bot EksploTrip"
+                    alt="AI Eksplo Assistant"
                     width={34}
                     height={34}
                     decoding="async"

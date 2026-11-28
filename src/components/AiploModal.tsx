@@ -29,7 +29,7 @@ interface AiploModalProps {
 const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
   id: 'msg-welcome',
   sender: 'ai',
-  text: 'Halo! Saya AIPLO, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
+  text: 'Halo! Saya AI Eksplo Assistant, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
   time: '10:24',
 };
 
@@ -168,7 +168,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
       const aiTime = getCurrentTimeString();
 
       if (!res.ok || !data.reply) {
-        throw new Error(data.error || 'Gagal menerima tanggapan dari AIPLO');
+        throw new Error(data.error || 'Gagal menerima tanggapan dari AI Eksplo Assistant');
       }
 
       const { cleanText, cards } = parseReplyWithCards(data.reply);
@@ -232,14 +232,14 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
             <div className="aiplo-sidebar-mascot-wrap">
               <img
                 src="/assets/images/aiplo/aiplo_mascot.webp"
-                alt="AIPLO Robot Mascot"
+                alt="AI Eksplo Assistant Mascot"
                 width={130}
                 height={130}
                 className="aiplo-sidebar-mascot-img"
               />
             </div>
             <h2 id="aiplo-modal-title" className="aiplo-sidebar-title">
-              Halo! Saya AI Travel Assistant
+              Halo! Saya AI Eksplo Assistant
             </h2>
             <p className="aiplo-sidebar-desc">
               Siap membantu perjalananmu menjelajahi destinasi wisata dengan informasi yang akurat dan rekomendasi terbaik!
@@ -345,15 +345,15 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
               <div className="aiplo-header-avatar-wrap">
                 <img
                   src="/assets/images/aiplo/aiplo_avatar.webp"
-                  alt="AIPLO Avatar"
+                  alt="AI Eksplo Assistant Avatar"
                   width={38}
                   height={38}
                   className="aiplo-header-avatar"
                 />
-                <span className="aiplo-status-indicator" title="AIPLO Online" />
+                <span className="aiplo-status-indicator" title="AI Eksplo Assistant Online" />
               </div>
               <div className="aiplo-header-title-wrap">
-                <h3 className="aiplo-header-title">AI Travel Assistant</h3>
+                <h3 className="aiplo-header-title">AI Eksplo Assistant</h3>
                 <span className="aiplo-header-status">
                   <span className="aiplo-status-dot" /> Online
                 </span>
@@ -366,7 +366,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
                 type="button"
                 className="aiplo-close-btn"
                 onClick={onClose}
-                aria-label="Tutup jendela AI Assistant"
+                aria-label="Tutup jendela AI Eksplo Assistant"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -512,7 +512,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
                     <span />
                     <span />
                   </div>
-                  <span className="aiplo-typing-label">AIPLO sedang menyiapkan jawaban...</span>
+                  <span className="aiplo-typing-label">AI Eksplo Assistant sedang menyiapkan jawaban...</span>
                 </div>
               </div>
             )}
@@ -579,7 +579,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
                 className="aiplo-send-btn"
                 onClick={() => handleSendMessage()}
                 disabled={!inputValue.trim() || isLoading}
-                aria-label="Kirim pesan ke AIPLO"
+                aria-label="Kirim pesan ke AI Eksplo Assistant"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="22" y1="2" x2="11" y2="13" />
