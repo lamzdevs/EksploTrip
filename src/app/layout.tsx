@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   title: 'EksploTrip - Eksplorasi Wisata Alam Bogor yang Aman & Transparan',
   description:
     'Platform eksplorasi destinasi wisata alam di Bogor yang berfokus pada informasi wisata yang aman, informatif, dan transparan.',
+  icons: {
+    icon: '/icon.png',
+    apple: '/apple-icon.png',
+  },
 };
 
 export const viewport: Viewport = {

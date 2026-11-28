@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import AiploModal from '@/components/AiploModal';
 
 interface NavbarProps {
   /**
@@ -558,70 +559,10 @@ export default function Navbar({
         </div>
       </header>
 
-      {aiModalOpen && (
-        <div
-          className="eksplo-modal-overlay"
-          onClick={() => setAiModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="aiplo-modal-title"
-        >
-          <div
-            className="eksplo-modal-box"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="eksplo-modal-header">
-              <h3 id="aiplo-modal-title">
-                <img
-                  src="/assets/images/beranda/logo_aiplo.webp"
-                  alt="AIplo"
-                  width={24}
-                  height={24}
-                  style={{ width: 24, height: 24 }}
-                />
-                Asisten AI EksploTrip (AIplo)
-              </h3>
-              <button
-                type="button"
-                className="eksplo-modal-close"
-                onClick={() => setAiModalOpen(false)}
-                aria-label="Tutup modal AIplo"
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            <div className="eksplo-modal-body">
-              <p style={{ marginBottom: 12 }}>
-                <strong>AIplo</strong> membantu kamu menemukan destinasi wisata
-                alam di Bogor berdasarkan kondisi jalur, estimasi biaya, dan
-                tingkat kesiapan perjalanan.
-              </p>
-              <div className="eksplo-modal-actions">
-                <Link
-                  href="/eksplorasi"
-                  className="eksplo-modal-btn"
-                  onClick={() => setAiModalOpen(false)}
-                >
-                  <span
-                    className="material-symbols-outlined"
-                    style={{ fontSize: 18 }}
-                  >
-                    explore
-                  </span>
-                  Buka Eksplorasi Destinasi
-                </Link>
-                <Link
-                  href="/bantuan-darurat"
-                  className="eksplo-modal-btn secondary"
-                  onClick={() => setAiModalOpen(false)}
-                >
-                  Panduan Bantuan Darurat
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <AiploModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+      />
     </>
   );
 }

@@ -1,0 +1,595 @@
+'use client';
+
+import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
+
+export interface DestinationCardData {
+  name: string;
+  slug: string;
+  location: string;
+  tag?: string;
+  difficulty?: string;
+  time?: string;
+  image?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 'ai' | 'user';
+  text: string;
+  cards?: DestinationCardData[];
+  time: string;
+}
+
+interface AiploModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
+  id: 'msg-welcome',
+  sender: 'ai',
+  text: 'Halo! Saya AIPLO, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
+  time: '10:24',
+};
+
+// Default fallback recommendations when user asks for suggestions
+const DEFAULT_SAMPLE_CARDS: DestinationCardData[] = [
+  {
+    name: 'Curug Cibulao',
+    slug: 'curug-cibulao',
+    location: 'Kab. Bogor, Jawa Barat',
+    tag: 'Cocok untuk Pemula',
+    difficulty: 'Mudah',
+    time: '2-3 jam',
+    image: '/assets/images/detail_katalog/card_curug_cibulao.webp',
+  },
+  {
+    name: 'Gunung Luhur Sukamakmur',
+    slug: 'gunung-luhur-sukamakmur',
+    location: 'Sukamakmur, Bogor',
+    tag: 'Cocok untuk Pemula',
+    difficulty: 'Mudah',
+    time: '2-4 jam',
+    image: '/assets/images/detail_katalog/card_gunung_luhur.webp',
+  },
+  {
+    name: 'Situ Tamansari',
+    slug: 'situ-tamansari',
+    location: 'Tamansari, Bogor',
+    tag: 'Cocok untuk Pemula',
+    difficulty: 'Mudah',
+    time: '1-2 jam',
+    image: '/assets/images/detail_katalog/card_situ_tamansari.webp',
+  },
+];
+
+export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([DEFAULT_WELCOME_MESSAGE]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-scroll to bottom of chat
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => {
+        scrollToBottom();
+        inputRef.current?.focus();
+      }, 150);
+    }
+  }, [isOpen, messages]);
+
+  // Handle escape key to close
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  // Prevent background scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const getCurrentTimeString = () => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const parseReplyWithCards = (replyText: string): { cleanText: string; cards?: DestinationCardData[] } => {
+    try {
+      const match = replyText.match(/\[CARDS:\s*(\[[\s\S]*?\])\s*\]/);
+      if (match && match[1]) {
+        const cleanText = replyText.replace(/\[CARDS:\s*(\[[\s\S]*?\])\s*\]/, '').trim();
+        const parsedCards = JSON.parse(match[1]) as DestinationCardData[];
+        return { cleanText, cards: parsedCards };
+      }
+    } catch (e) {
+      console.warn('Failed to parse cards JSON block:', e);
+    }
+    return { cleanText: replyText };
+  };
+
+  const handleSendMessage = async (customText?: string) => {
+    const textToSend = (customText || inputValue).trim();
+    if (!textToSend || isLoading) return;
+
+    const userTime = getCurrentTimeString();
+    const newUserMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      sender: 'user',
+      text: textToSend,
+      time: userTime,
+    };
+
+    setMessages((prev) => [...prev, newUserMsg]);
+    if (!customText) {
+      setInputValue('');
+    }
+    setIsLoading(true);
+    setShowAttachMenu(false);
+
+    try {
+      // Build conversation history for context (exclude greeting and empty cards)
+      const historyPayload = messages.slice(-6).map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        parts: [{ text: m.text }],
+      }));
+
+      const res = await fetch('/api/aiplo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: textToSend,
+          history: historyPayload,
+        }),
+      });
+
+      const data = await res.json();
+      const aiTime = getCurrentTimeString();
+
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || 'Gagal menerima tanggapan dari AIPLO');
+      }
+
+      const { cleanText, cards } = parseReplyWithCards(data.reply);
+
+      const newAiMsg: ChatMessage = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: cleanText,
+        cards: cards,
+        time: aiTime,
+      };
+
+      setMessages((prev) => [...prev, newAiMsg]);
+    } catch (err) {
+      console.error('Aiplo error:', err);
+      const aiTime = getCurrentTimeString();
+      const fallbackAiMsg: ChatMessage = {
+        id: `ai-err-${Date.now()}`,
+        sender: 'ai',
+        text: 'Maaf, sepertinya jaringan sedang padat atau terjadi kendala sementara. Namun jangan khawatir, kamu bisa mengeksplorasi destinasi unggulan kami secara langsung di katalog:',
+        cards: DEFAULT_SAMPLE_CARDS,
+        time: aiTime,
+      };
+      setMessages((prev) => [...prev, fallbackAiMsg]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleQuickAction = (actionType: 'rekomendasi' | 'jalur' | 'tips' | 'faq') => {
+    let prompt = '';
+    switch (actionType) {
+      case 'rekomendasi':
+        prompt = 'Halo, saya ingin rekomendasi tempat wisata alam yang cocok untuk pendakian pemula di sekitar sini.';
+        break;
+      case 'jalur':
+        prompt = 'Bagaimana informasi jalur, rute transportasi, dan akses jalan menuju Curug Cibulao dan wisata alam Bogor?';
+        break;
+      case 'tips':
+        prompt = 'Apa saja tips persiapan keselamatan, perlengkapan yang wajib dibawa, dan tips solo traveling di alam bebas?';
+        break;
+      case 'faq':
+        prompt = 'Bagaimana nomor darurat jika butuh bantuan di Bogor dan bagaimana transparansi tarif wisata di EksploTrip?';
+        break;
+    }
+    handleSendMessage(prompt);
+  };
+
+  return (
+    <div
+      className="aiplo-modal-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="aiplo-modal-title"
+    >
+      <div className="aiplo-modal-container" onClick={(e) => e.stopPropagation()}>
+        {/* LEFT SIDEBAR - AIPLO INFO & QUICK ACTIONS */}
+        <aside className="aiplo-modal-sidebar">
+          <div className="aiplo-sidebar-top">
+            <div className="aiplo-sidebar-mascot-wrap">
+              <img
+                src="/assets/images/aiplo/aiplo_mascot.webp"
+                alt="AIPLO Robot Mascot"
+                width={130}
+                height={130}
+                className="aiplo-sidebar-mascot-img"
+              />
+            </div>
+            <h2 id="aiplo-modal-title" className="aiplo-sidebar-title">
+              Halo! Saya AI Travel Assistant
+            </h2>
+            <p className="aiplo-sidebar-desc">
+              Siap membantu perjalananmu menjelajahi destinasi wisata dengan informasi yang akurat dan rekomendasi terbaik!
+            </p>
+          </div>
+
+          {/* Quick Action Navigation Pills */}
+          <div className="aiplo-quick-actions">
+            <button
+              type="button"
+              className="aiplo-quick-btn"
+              onClick={() => handleQuickAction('rekomendasi')}
+              title="Rekomendasi Destinasi"
+            >
+              <div className="aiplo-quick-icon-wrap">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D5A43" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </div>
+              <div className="aiplo-quick-text">
+                <span className="aiplo-quick-title">Rekomendasi Destinasi</span>
+                <span className="aiplo-quick-sub">Temukan tempat wisata terbaik</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="aiplo-quick-btn"
+              onClick={() => handleQuickAction('jalur')}
+              title="Informasi Jalur & Akses"
+            >
+              <div className="aiplo-quick-icon-wrap">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D5A43" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                  <line x1="9" y1="3" x2="9" y2="18" />
+                  <line x1="15" y1="6" x2="15" y2="21" />
+                </svg>
+              </div>
+              <div className="aiplo-quick-text">
+                <span className="aiplo-quick-title">Informasi Jalur & Akses</span>
+                <span className="aiplo-quick-sub">Rute, transportasi, dan petunjuk</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="aiplo-quick-btn"
+              onClick={() => handleQuickAction('tips')}
+              title="Tips Perjalanan"
+            >
+              <div className="aiplo-quick-icon-wrap">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D5A43" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                  <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+                </svg>
+              </div>
+              <div className="aiplo-quick-text">
+                <span className="aiplo-quick-title">Tips Perjalanan</span>
+                <span className="aiplo-quick-sub">Persiapan, cuaca, dan perlengkapan</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="aiplo-quick-btn"
+              onClick={() => handleQuickAction('faq')}
+              title="FAQ"
+            >
+              <div className="aiplo-quick-icon-wrap">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D5A43" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </div>
+              <div className="aiplo-quick-text">
+                <span className="aiplo-quick-title">FAQ</span>
+                <span className="aiplo-quick-sub">Pertanyaan yang sering diajukan</span>
+              </div>
+            </button>
+          </div>
+
+          {/* Tagline & Decorative Mountains at Bottom */}
+          <div className="aiplo-sidebar-footer">
+            <div className="aiplo-tagline-wrap">
+              <span className="aiplo-tagline-text">Jelajahi Alam,</span>
+              <span className="aiplo-tagline-text">Rasakan Ceritanya</span>
+              <svg className="aiplo-tagline-curve" width="100" height="12" viewBox="0 0 100 12" fill="none">
+                <path d="M2 9C32 2 68 2 98 9" stroke="#36865A" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            </div>
+            <div className="aiplo-mountain-silhouette" aria-hidden="true" />
+          </div>
+        </aside>
+
+        {/* RIGHT CHAT PANE */}
+        <section className="aiplo-chat-pane">
+          {/* Top Header */}
+          <header className="aiplo-chat-header">
+            <div className="aiplo-chat-header-info">
+              <div className="aiplo-header-avatar-wrap">
+                <img
+                  src="/assets/images/aiplo/aiplo_avatar.webp"
+                  alt="AIPLO Avatar"
+                  width={38}
+                  height={38}
+                  className="aiplo-header-avatar"
+                />
+                <span className="aiplo-status-indicator" title="AIPLO Online" />
+              </div>
+              <div className="aiplo-header-title-wrap">
+                <h3 className="aiplo-header-title">AI Travel Assistant</h3>
+                <span className="aiplo-header-status">
+                  <span className="aiplo-status-dot" /> Online
+                </span>
+              </div>
+            </div>
+
+            {/* Mobile Quick Action Strip Toggle / Close Button */}
+            <div className="aiplo-header-actions">
+              <button
+                type="button"
+                className="aiplo-close-btn"
+                onClick={onClose}
+                aria-label="Tutup jendela AI Assistant"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          {/* Mobile Quick Action Pill Bar */}
+          <div className="aiplo-mobile-quick-strip">
+            <button type="button" onClick={() => handleQuickAction('rekomendasi')}>
+              📍 Rekomendasi
+            </button>
+            <button type="button" onClick={() => handleQuickAction('jalur')}>
+              🗺️ Rute & Akses
+            </button>
+            <button type="button" onClick={() => handleQuickAction('tips')}>
+              💡 Tips & Safety
+            </button>
+            <button type="button" onClick={() => handleQuickAction('faq')}>
+              ❓ FAQ & Darurat
+            </button>
+          </div>
+
+          {/* Messages Area */}
+          <div className="aiplo-messages-scroll" role="log" aria-live="polite">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`aiplo-msg-row ${msg.sender === 'user' ? 'user-row' : 'ai-row'}`}
+              >
+                {/* AI Avatar */}
+                {msg.sender === 'ai' && (
+                  <div className="aiplo-msg-avatar ai-avatar">
+                    <img
+                      src="/assets/images/aiplo/aiplo_avatar.webp"
+                      alt="AI"
+                      width={32}
+                      height={32}
+                    />
+                  </div>
+                )}
+
+                <div className="aiplo-msg-content-block">
+                  {/* Bubble */}
+                  <div className={`aiplo-msg-bubble ${msg.sender === 'user' ? 'user-bubble' : 'ai-bubble'}`}>
+                    <p className="aiplo-msg-text">{msg.text}</p>
+                    <div className="aiplo-msg-meta">
+                      <span className="aiplo-msg-time">{msg.time}</span>
+                      {msg.sender === 'user' && (
+                        <span className="aiplo-msg-ticks" title="Terkirim">
+                          ✓✓
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Destination Recommendation Cards (if present) */}
+                  {msg.cards && msg.cards.length > 0 && (
+                    <div className="aiplo-cards-container">
+                      <div className="aiplo-cards-grid">
+                        {msg.cards.map((card, idx) => (
+                          <div key={`${card.name}-${idx}`} className="aiplo-destination-card">
+                            <div className="aiplo-card-image-wrap">
+                              <img
+                                src={card.image || '/assets/images/detail_katalog/card_curug_cibulao.webp'}
+                                alt={card.name}
+                                width={240}
+                                height={135}
+                                className="aiplo-card-img"
+                                loading="lazy"
+                              />
+                              <span className="aiplo-card-badge">
+                                {card.tag || 'Cocok untuk Pemula'}
+                              </span>
+                            </div>
+                            <div className="aiplo-card-body">
+                              <h4 className="aiplo-card-title">{card.name}</h4>
+                              <div className="aiplo-card-meta-list">
+                                <div className="aiplo-card-meta-item">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A6B53" strokeWidth="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                  </svg>
+                                  <span>{card.location}</span>
+                                </div>
+                                <div className="aiplo-card-meta-item">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A6B53" strokeWidth="2">
+                                    <path d="m8 3 4 8 5-5 5 15H2L8 3z" />
+                                  </svg>
+                                  <span>Tingkat kesulitan: {card.difficulty || 'Mudah'}</span>
+                                </div>
+                                <div className="aiplo-card-meta-item">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A6B53" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <polyline points="12 6 12 12 16 14" />
+                                  </svg>
+                                  <span>Estimasi waktu: {card.time || '2-3 jam'}</span>
+                                </div>
+                              </div>
+
+                              <Link
+                                href={card.slug ? `/destinasi/${card.slug}` : `/eksplorasi?q=${encodeURIComponent(card.name)}`}
+                                className="aiplo-card-action-btn"
+                                onClick={onClose}
+                              >
+                                Lihat Detail →
+                              </Link>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* User Avatar */}
+                {msg.sender === 'user' && (
+                  <div className="aiplo-msg-avatar user-avatar">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="#3D6B54">
+                      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Pulsing Typing Indicator */}
+            {isLoading && (
+              <div className="aiplo-msg-row ai-row">
+                <div className="aiplo-msg-avatar ai-avatar">
+                  <img
+                    src="/assets/images/aiplo/aiplo_avatar.webp"
+                    alt="AI"
+                    width={32}
+                    height={32}
+                  />
+                </div>
+                <div className="aiplo-msg-bubble ai-bubble aiplo-typing-bubble">
+                  <div className="aiplo-typing-indicator">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <span className="aiplo-typing-label">AIPLO sedang menyiapkan jawaban...</span>
+                </div>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Bottom Chat Input Bar */}
+          <footer className="aiplo-chat-input-bar">
+            {showAttachMenu && (
+              <div className="aiplo-attach-popover">
+                <button
+                  type="button"
+                  onClick={() => handleSendMessage('Bagaimana perkiraan cuaca dan kesiapan jalur hari ini?')}
+                >
+                  🌤️ Cek Cuaca Hari Ini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSendMessage('Berapa rincian estimasi biaya perjalanan hemat ke curug?')}
+                >
+                  💰 Estimasi Biaya Wisata
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSendMessage('Saya solo traveler wanita, apa tips keamanan terpenting?')}
+                >
+                  🛡️ Tips Aman Solo Traveling
+                </button>
+              </div>
+            )}
+
+            <div className="aiplo-input-capsule">
+              <button
+                type="button"
+                className="aiplo-attach-btn"
+                onClick={() => setShowAttachMenu((prev) => !prev)}
+                aria-label="Opsi Bantuan Cepat"
+                title="Bantuan Cepat"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#607274" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
+
+              <input
+                ref={inputRef}
+                type="text"
+                className="aiplo-text-input"
+                placeholder="Tulis pesan..."
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                disabled={isLoading}
+              />
+
+              <button
+                type="button"
+                className="aiplo-send-btn"
+                onClick={() => handleSendMessage()}
+                disabled={!inputValue.trim() || isLoading}
+                aria-label="Kirim pesan ke AIPLO"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+              </button>
+            </div>
+          </footer>
+        </section>
+      </div>
+    </div>
+  );
+}
