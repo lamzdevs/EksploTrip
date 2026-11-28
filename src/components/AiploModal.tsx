@@ -70,6 +70,118 @@ const DEFAULT_SAMPLE_CARDS: DestinationCardData[] = [
   },
 ];
 
+/**
+ * Format markdown response from Gemini AI into clean, readable React nodes
+ * Eliminating raw asterisks (**) and bullet artifacts while structuring headings, lists, and bold text.
+ */
+function renderFormattedContent(text: string): React.ReactNode {
+  if (!text) return null;
+
+  const lines = text.split('\n');
+  const elements: React.ReactNode[] = [];
+  let currentList: { type: 'ul' | 'ol'; items: React.ReactNode[] } | null = null;
+
+  const parseInline = (inlineText: string): React.ReactNode[] => {
+    const parts = inlineText.split(/(\*\*.*?\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+        return (
+          <strong key={i} className="aiplo-text-bold">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return part;
+    });
+  };
+
+  const flushList = () => {
+    if (currentList) {
+      if (currentList.type === 'ul') {
+        elements.push(
+          <ul key={`ul-${elements.length}`} className="aiplo-msg-list">
+            {currentList.items.map((item, idx) => (
+              <li key={idx}>{item}</li>
+            ))}
+          </ul>
+        );
+      } else {
+        elements.push(
+          <ol key={`ol-${elements.length}`} className="aiplo-msg-list numbered">
+            {currentList.items.map((item, idx) => (
+              <li key={idx}>{item}</li>
+            ))}
+          </ol>
+        );
+      }
+      currentList = null;
+    }
+  };
+
+  lines.forEach((rawLine, lineIdx) => {
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      flushList();
+      return;
+    }
+
+    // Check for bullet list item: * or -
+    const bulletMatch = rawLine.match(/^\s*[*•-]\s+(.*)$/);
+    if (bulletMatch) {
+      if (!currentList || currentList.type !== 'ul') {
+        flushList();
+        currentList = { type: 'ul', items: [] };
+      }
+      currentList.items.push(parseInline(bulletMatch[1]));
+      return;
+    }
+
+    // Check for numbered list item: 1. or 2.
+    const numberMatch = rawLine.match(/^\s*(\d+)\.\s+(.*)$/);
+    if (numberMatch) {
+      if (!currentList || currentList.type !== 'ol') {
+        flushList();
+        currentList = { type: 'ol', items: [] };
+      }
+      currentList.items.push(parseInline(numberMatch[2]));
+      return;
+    }
+
+    // Regular line / heading
+    flushList();
+
+    // Line wrapped completely in bold **Heading** or markdown heading ###
+    if (trimmed.startsWith('**') && trimmed.endsWith('**') && !trimmed.slice(2, -2).includes('**')) {
+      elements.push(
+        <h5 key={`h-${lineIdx}`} className="aiplo-msg-heading">
+          {trimmed.slice(2, -2)}
+        </h5>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith('#')) {
+      const cleanHeading = trimmed.replace(/^#+\s*/, '');
+      elements.push(
+        <h5 key={`h-${lineIdx}`} className="aiplo-msg-heading">
+          {cleanHeading}
+        </h5>
+      );
+      return;
+    }
+
+    elements.push(
+      <p key={`p-${lineIdx}`} className="aiplo-msg-paragraph">
+        {parseInline(trimmed)}
+      </p>
+    );
+  });
+
+  flushList();
+  return elements;
+}
+
 export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
@@ -79,7 +191,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [mounted, setMounted] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -192,7 +303,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
       setInputValue('');
     }
     setIsLoading(true);
-    setShowAttachMenu(false);
 
     try {
       // Build conversation history for context (exclude greeting and empty cards)
@@ -443,22 +553,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
             </div>
           </header>
 
-          {/* Mobile Quick Action Pill Bar */}
-          <div className="aiplo-mobile-quick-strip">
-            <button type="button" onClick={() => handleQuickAction('rekomendasi')}>
-              📍 Rekomendasi
-            </button>
-            <button type="button" onClick={() => handleQuickAction('jalur')}>
-              🗺️ Rute & Akses
-            </button>
-            <button type="button" onClick={() => handleQuickAction('tips')}>
-              💡 Tips & Safety
-            </button>
-            <button type="button" onClick={() => handleQuickAction('faq')}>
-              ❓ FAQ & Darurat
-            </button>
-          </div>
-
           {/* Messages Area */}
           <div className="aiplo-messages-scroll" role="log" aria-live="polite">
             {messages.map((msg) => (
@@ -469,7 +563,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
                 <div className="aiplo-msg-content-block">
                   {/* Bubble */}
                   <div className={`aiplo-msg-bubble ${msg.sender === 'user' ? 'user-bubble' : 'ai-bubble'}`}>
-                    <p className="aiplo-msg-text">{msg.text}</p>
+                    <div className="aiplo-msg-text">{renderFormattedContent(msg.text)}</div>
                     <div className="aiplo-msg-meta">
                       <span className="aiplo-msg-time">{msg.time}</span>
                       {msg.sender === 'user' && (
@@ -569,42 +663,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
 
           {/* Bottom Chat Input Bar */}
           <footer className="aiplo-chat-input-bar">
-            {showAttachMenu && (
-              <div className="aiplo-attach-popover">
-                <button
-                  type="button"
-                  onClick={() => handleSendMessage('Bagaimana perkiraan cuaca dan kesiapan jalur hari ini?')}
-                >
-                  🌤️ Cek Cuaca Hari Ini
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSendMessage('Berapa rincian estimasi biaya perjalanan hemat ke curug?')}
-                >
-                  💰 Estimasi Biaya Wisata
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSendMessage('Saya solo traveler wanita, apa tips keamanan terpenting?')}
-                >
-                  🛡️ Tips Aman Solo Traveling
-                </button>
-              </div>
-            )}
-
             <div className="aiplo-input-capsule">
-              <button
-                type="button"
-                className="aiplo-attach-btn"
-                onClick={() => setShowAttachMenu((prev) => !prev)}
-                aria-label="Opsi Bantuan Cepat"
-                title="Bantuan Cepat"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#607274" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-              </button>
-
               <input
                 ref={inputRef}
                 type="text"

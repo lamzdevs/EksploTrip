@@ -88,6 +88,11 @@ Aturan kartu:
   * "/assets/images/detail_katalog/card_gunung_luhur.webp" (untuk gunung/bukit/camping)
 - Jika tidak sedang merekomendasikan tempat wisata baru (misal hanya menjawab FAQ atau menyapa), JANGAN sertakan blok [CARDS: ...] tersebut.
 
+Pedoman Format Tampilan Jawaban:
+- Jawaban harus terstruktur rapi, elegan, dan mudah dipahami (clean formatting).
+- Gunakan paragraf yang ringkas, judul bagian yang jelas, dan poin-poin sederhana yang to-the-point tanpa simbol liar yang membingungkan pembaca.
+- Hindari penumpukan asteris bertingkat yang tidak perlu.
+
 Jawablah dengan ringkas, jelas, menarik, dan informatif!
 `;
 
