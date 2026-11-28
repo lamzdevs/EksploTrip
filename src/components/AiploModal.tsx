@@ -27,11 +27,16 @@ interface AiploModalProps {
   onClose: () => void;
 }
 
+const getCurrentTimeString = () => {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
 const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
   id: 'msg-welcome',
   sender: 'ai',
   text: 'Halo! Saya AIPlo, asisten pintar EksploTrip. Siap membantumu menjelajahi keindahan alam di Bogor dengan informasi yang akurat, rute aman, dan rekomendasi terbaik! Ada yang ingin kamu tanyakan hari ini?',
-  time: '10:24',
+  time: '',
 };
 
 // Default fallback recommendations when user asks for suggestions
@@ -66,7 +71,12 @@ const DEFAULT_SAMPLE_CARDS: DestinationCardData[] = [
 ];
 
 export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([DEFAULT_WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    {
+      ...DEFAULT_WELCOME_MESSAGE,
+      time: typeof window !== 'undefined' ? getCurrentTimeString() : '',
+    },
+  ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -74,9 +84,14 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Set mounted for SSR safety
+  // Set mounted for SSR safety and set initial real-time timestamp
   useEffect(() => {
     setMounted(true);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === 'msg-welcome' ? { ...m, time: getCurrentTimeString() } : m
+      )
+    );
   }, []);
 
   // Auto-scroll to bottom of chat
@@ -86,12 +101,19 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
 
   useEffect(() => {
     if (isOpen) {
+      // Refresh welcome message timestamp to exact current time when opening modal
+      setMessages((prev) => {
+        if (prev.length === 1 && prev[0].id === 'msg-welcome') {
+          return [{ ...prev[0], time: getCurrentTimeString() }];
+        }
+        return prev;
+      });
       setTimeout(() => {
         scrollToBottom();
         inputRef.current?.focus();
       }, 150);
     }
-  }, [isOpen, messages]);
+  }, [isOpen]);
 
   // Handle escape key to close
   useEffect(() => {
@@ -138,11 +160,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
   }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
-
-  const getCurrentTimeString = () => {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  };
 
   const parseReplyWithCards = (replyText: string): { cleanText: string; cards?: DestinationCardData[] } => {
     try {
