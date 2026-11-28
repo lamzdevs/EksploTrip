@@ -399,18 +399,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
                 key={msg.id}
                 className={`aiplo-msg-row ${msg.sender === 'user' ? 'user-row' : 'ai-row'}`}
               >
-                {/* AI Avatar */}
-                {msg.sender === 'ai' && (
-                  <div className="aiplo-msg-avatar ai-avatar">
-                    <img
-                      src="/assets/images/aiplo/aiplo_avatar.webp"
-                      alt="AI"
-                      width={32}
-                      height={32}
-                    />
-                  </div>
-                )}
-
                 <div className="aiplo-msg-content-block">
                   {/* Bubble */}
                   <div className={`aiplo-msg-bubble ${msg.sender === 'user' ? 'user-bubble' : 'ai-bubble'}`}>
@@ -498,14 +486,6 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
             {/* Pulsing Typing Indicator */}
             {isLoading && (
               <div className="aiplo-msg-row ai-row">
-                <div className="aiplo-msg-avatar ai-avatar">
-                  <img
-                    src="/assets/images/aiplo/aiplo_avatar.webp"
-                    alt="AI"
-                    width={32}
-                    height={32}
-                  />
-                </div>
                 <div className="aiplo-msg-bubble ai-bubble aiplo-typing-bubble">
                   <div className="aiplo-typing-indicator">
                     <span />
