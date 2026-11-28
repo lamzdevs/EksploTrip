@@ -327,10 +327,10 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
           {/* Tagline & Decorative Mountains at Bottom */}
           <div className="aiplo-sidebar-footer">
             <div className="aiplo-tagline-wrap">
-              <span className="aiplo-tagline-text">Jelajahi Alam,</span>
-              <span className="aiplo-tagline-text">Rasakan Ceritanya</span>
-              <svg className="aiplo-tagline-curve" width="100" height="12" viewBox="0 0 100 12" fill="none">
-                <path d="M2 9C32 2 68 2 98 9" stroke="#36865A" strokeWidth="3" strokeLinecap="round" />
+              <span className="aiplo-tagline-text">Temukan Destinasi,</span>
+              <span className="aiplo-tagline-text">Wujudkan Eksplorasi</span>
+              <svg className="aiplo-tagline-curve" width="125" height="12" viewBox="0 0 125 12" fill="none">
+                <path d="M2 9C40 2 85 2 123 9" stroke="#36865A" strokeWidth="3" strokeLinecap="round" />
               </svg>
             </div>
             <div className="aiplo-mountain-silhouette" aria-hidden="true" />
