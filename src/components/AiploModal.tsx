@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 
 export interface DestinationCardData {
@@ -69,8 +70,14 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Set mounted for SSR safety
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Auto-scroll to bottom of chat
   const scrollToBottom = () => {
@@ -97,18 +104,40 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Prevent background scroll when modal is open
+  // Prevent background scroll and background interaction when modal is open
   useEffect(() => {
-    if (isOpen) {
-      const originalStyle = window.getComputedStyle(document.body).overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
+    if (!isOpen) return;
+
+    const scrollY = window.scrollY;
+    const originalBodyStyle = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      width: document.body.style.width,
+      height: document.body.style.height,
+    };
+    const originalHtmlOverflow = document.documentElement.style.overflow;
+
+    // Completely lock HTML and BODY so background cannot scroll or jitter
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+
+    return () => {
+      document.documentElement.style.overflow = originalHtmlOverflow;
+      document.body.style.overflow = originalBodyStyle.overflow;
+      document.body.style.position = originalBodyStyle.position;
+      document.body.style.top = originalBodyStyle.top;
+      document.body.style.width = originalBodyStyle.width;
+      document.body.style.height = originalBodyStyle.height;
+      window.scrollTo(0, scrollY);
+    };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const getCurrentTimeString = () => {
     const now = new Date();
@@ -217,15 +246,39 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
     handleSendMessage(prompt);
   };
 
-  return (
+  return createPortal(
     <div
       className="aiplo-modal-overlay"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+        }
+      }}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+        }
+      }}
+      onWheel={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="aiplo-modal-title"
     >
-      <div className="aiplo-modal-container" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="aiplo-modal-container"
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         {/* LEFT SIDEBAR - AIPLO INFO & QUICK ACTIONS */}
         <aside className="aiplo-modal-sidebar">
           <div className="aiplo-sidebar-top">
@@ -567,6 +620,7 @@ export default function AiploModal({ isOpen, onClose }: AiploModalProps) {
           </footer>
         </section>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
